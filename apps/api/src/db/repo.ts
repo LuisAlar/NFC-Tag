@@ -164,9 +164,19 @@ export class Repo {
     await this.sql.query(`UPDATE tags SET kind = $2 WHERE id = $1 AND status = 'unclaimed'`, [id, kind]);
   }
 
-  async listTags(tenantId: string): Promise<Tag[]> {
-    const { rows } = await this.sql.query('SELECT * FROM tags WHERE tenant_id = $1 ORDER BY created_at', [tenantId]);
-    return rows.map((r) => toTag(r));
+  async listTags(tenantId: string): Promise<(Tag & { item_title: string | null })[]> {
+    const { rows } = await this.sql.query(
+      `SELECT t.*, i.title AS item_title
+         FROM tags t
+         LEFT JOIN items i ON i.id = t.item_id
+        WHERE t.tenant_id = $1
+        ORDER BY t.created_at DESC`,
+      [tenantId],
+    );
+    return rows.map((r) => ({
+      ...toTag(r),
+      item_title: (r.item_title as string | null) ?? null,
+    }));
   }
 
   /**

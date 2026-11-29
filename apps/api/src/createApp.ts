@@ -75,7 +75,7 @@ export async function buildApp(
   await app.register(cors, {
     origin: config.corsOrigins,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-    allowedHeaders: ['authorization', 'content-type', 'x-fake-scenario'],
+    allowedHeaders: ['authorization', 'content-type', 'x-admin-token', 'x-fake-scenario'],
     // Lets browsers skip the preflight OPTIONS call for a day: fewer invocations.
     maxAge: 86_400,
   });

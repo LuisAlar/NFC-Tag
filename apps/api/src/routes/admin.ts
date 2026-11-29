@@ -86,7 +86,9 @@ export async function adminRoutes(app: FastifyInstance, { repo, config }: AppDep
         kind: t.kind,
         status: t.status,
         item_id: t.item_id,
+        title: t.item_title,
         claimed_at: t.claimed_at,
+        created_at: t.created_at,
         tap_url: tapUrl(t.id),
       })),
     };

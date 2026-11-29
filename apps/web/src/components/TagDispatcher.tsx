@@ -86,7 +86,7 @@ export function TagDispatcher() {
           <h3>Missing Tag Parameter</h3>
           <p>No tag ID was provided in the URL.</p>
           <Link to="/" className="action-button secondary">
-            Return to Simulator
+            Back to Tags
           </Link>
         </div>
       </AppShell>
@@ -140,7 +140,7 @@ export function TagDispatcher() {
     <AppShell>
       <div className="tag-dispatcher-container">
         <div className="routing-breadcrumbs">
-          <Link to="/" className="breadcrumb-link">&larr; Simulator Console</Link>
+          <Link to="/" className="breadcrumb-link">&larr; Tags</Link>
           <span className="breadcrumb-separator">/</span>
           <span className="breadcrumb-current">Tag: {tag_id}</span>
         </div>

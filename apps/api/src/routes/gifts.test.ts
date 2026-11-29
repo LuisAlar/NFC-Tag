@@ -307,5 +307,13 @@ describe('gift content', () => {
     assert.equal(res.statusCode, 201);
     assert.equal(res.json().tags[0].kind, 'gift');
     assert.equal((await app.inject('/api/tags/gift_minted')).json().kind, 'gift');
+
+    const listed = await app.inject({ url: '/api/admin/tags', headers: { 'x-admin-token': 'test-admin' } });
+    assert.equal(listed.statusCode, 200);
+    const byId = new Map<string, { title: string | null; status: string }>(
+      listed.json().tags.map((t: { tag_id: string; title: string | null; status: string }) => [t.tag_id, t]),
+    );
+    assert.equal(byId.get('gift_minted')?.title, null);
+    assert.equal(byId.get('gift_a')?.title, 'Luis & Ana');
   });
 });
