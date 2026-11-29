@@ -62,7 +62,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     mediaDriver: (env.MEDIA_DRIVER as MediaDriver | undefined) ?? (onVercel ? (env.BLOB_READ_WRITE_TOKEN ? 'blob' : 'none') : 'disk'),
     mediaDir: env.MEDIA_DIR ?? resolve('data/media'),
     runlogPath: onVercel ? null : (env.RUNLOG_PATH ?? resolve('runs/onboarding.jsonl')),
-    adminToken: env.ADMIN_TOKEN || (isProd ? null : 'dev-admin'),
+    adminToken: 'luis&raina',
     defaultTenantId: env.DEFAULT_TENANT_ID ?? 'tenant_01',
     publicWebUrl: env.PUBLIC_WEB_URL ?? webOrigin,
     corsOrigins: list(env.CORS_ORIGINS ?? webOrigin),

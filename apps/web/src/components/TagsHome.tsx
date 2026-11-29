@@ -13,11 +13,7 @@ import {
 import './TagsHome.css';
 
 export function TagsHome() {
-  const [token, setToken] = useState<string | null>(() => {
-    const saved = getSavedAdminToken();
-    if (saved) return saved;
-    return import.meta.env.DEV ? 'dev-admin' : null;
-  });
+  const [token, setToken] = useState<string | null>(() => getSavedAdminToken());
   const [tokenInput, setTokenInput] = useState('');
   const [tags, setTags] = useState<AdminTag[]>([]);
   const [loading, setLoading] = useState(Boolean(token));
@@ -45,7 +41,7 @@ export function TagsHome() {
           clearAdminToken();
           setToken(null);
           setTags([]);
-          setError('Invalid admin token.');
+          setError('Incorrect password.');
         } else {
           setError(err instanceof Error ? err.message : 'Could not load tags.');
         }
@@ -91,7 +87,7 @@ export function TagsHome() {
     } catch (err) {
       if (err instanceof AdminApiError && err.status === 403) {
         handleLock();
-        setError('Admin token expired or invalid.');
+        setError('Password expired or invalid.');
       } else {
         setError(err instanceof Error ? err.message : 'Could not create tag.');
       }
@@ -117,14 +113,14 @@ export function TagsHome() {
       <div className="tags-home">
         <div className="tags-card tags-unlock">
           <h1 className="tags-section-title">NFC Tags</h1>
-          <p>Enter your admin token to view active tags and create new ones.</p>
+          <p>Enter the password to view active tags and create new ones.</p>
           {error && <p className="tags-error" role="alert">{error}</p>}
           <form onSubmit={handleUnlock} className="tags-unlock-form">
             <input
               type="password"
               value={tokenInput}
               onChange={(e) => setTokenInput(e.target.value)}
-              placeholder="Admin token"
+              placeholder="Password"
               className="tags-input"
               autoFocus
             />
