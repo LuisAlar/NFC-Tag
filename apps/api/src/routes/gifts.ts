@@ -55,7 +55,7 @@ const titleSchema = { type: 'string', minLength: 1, maxLength: MAX_TITLE, patter
 const createSchema = {
   body: {
     type: 'object',
-    required: ['tag_id', 'title'],
+    required: ['tag_id'],
     properties: { tag_id: { type: 'string', minLength: 1, maxLength: 32 }, title: titleSchema },
   },
 };
@@ -113,18 +113,40 @@ export async function giftRoutes(app: FastifyInstance, { repo, media, config }: 
     return tag;
   };
 
-  app.post<{ Body: { tag_id: string; title: string } }>('/api/gifts', { schema: createSchema }, async (req, reply) => {
+  app.post<{ Body: { tag_id: string; title?: string } }>('/api/gifts', { schema: createSchema }, async (req, reply) => {
     const tag = await repo.getTag(req.body.tag_id);
     if (!tag) throw notFound('TAG_NOT_FOUND', 'Tag not found');
     if (tag.status !== 'unclaimed') throw conflict('TAG_ALREADY_CLAIMED', 'Tag is already claimed');
     if (tag.kind !== 'gift') throw conflict('WRONG_KIND', `This tag is set up for "${tag.kind}", not "gift"`);
+
+    const secret = mintOwnerSecret();
+
+    // Linked gift tag: points at an existing gift so a second NFC tag shares the same photos with its own owner secret.
+    if (tag.item_id) {
+      const item = await repo.getItem(tag.item_id);
+      if (!item || item.kind !== 'gift') throw notFound('GIFT_NOT_FOUND', 'Gift not found');
+      if (!(await repo.claimLinkedGiftTag({ tagId: tag.id, ownerTokenHash: secret.hash }))) {
+        throw conflict('TAG_ALREADY_CLAIMED', 'Tag was claimed by another device during setup');
+      }
+      const photos = await repo.listGiftPhotos(item.id);
+      reply.code(201);
+      return {
+        tag_id: tag.id,
+        raw_owner_secret: secret.raw,
+        item: publicItem(item),
+        gift: { title: item.title, photos, updated_at: item.updated_at },
+      };
+    }
+
+    const title = req.body.title?.trim();
+    if (!title) throw badRequest('MISSING_TITLE', 'title is required');
 
     const ts = new Date().toISOString();
     const item: Item = {
       id: newId('item'),
       tenant_id: tag.tenant_id,
       kind: 'gift',
-      title: req.body.title.trim(),
+      title,
       artist: null,
       year: null,
       image_url: null,
@@ -133,7 +155,6 @@ export async function giftRoutes(app: FastifyInstance, { repo, media, config }: 
       created_at: ts,
       updated_at: ts,
     };
-    const secret = mintOwnerSecret();
     if (!(await repo.claimGiftTag({ tagId: tag.id, ownerTokenHash: secret.hash, item }))) {
       throw conflict('TAG_ALREADY_CLAIMED', 'Tag was claimed by another device during setup');
     }

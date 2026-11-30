@@ -18,6 +18,7 @@ export function TagsHome() {
   const [tags, setTags] = useState<AdminTag[]>([]);
   const [loading, setLoading] = useState(Boolean(token));
   const [creating, setCreating] = useState(false);
+  const [linkingId, setLinkingId] = useState<string | null>(null);
   const [kind, setKind] = useState<TagKind>('gift');
   const [customId, setCustomId] = useState('');
   const [newestId, setNewestId] = useState<string | null>(null);
@@ -93,6 +94,27 @@ export function TagsHome() {
       }
     } finally {
       setCreating(false);
+    }
+  };
+
+  const handleLinkTag = async (tag: AdminTag) => {
+    if (!token || !tag.item_id || linkingId) return;
+    setLinkingId(tag.tag_id);
+    setError(null);
+    try {
+      const created = await createAdminTag(token, { kind: 'gift', itemId: tag.item_id });
+      setNewestId(created.tag_id);
+      const updated = await listAdminTags(token);
+      setTags(updated);
+    } catch (err) {
+      if (err instanceof AdminApiError && err.status === 403) {
+        handleLock();
+        setError('Password expired or invalid.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Could not create linked tag.');
+      }
+    } finally {
+      setLinkingId(null);
     }
   };
 
@@ -203,6 +225,16 @@ export function TagsHome() {
                     <span className="tag-url">{tag.tap_url}</span>
                   </div>
                   <div className="tag-actions">
+                    {tag.kind === 'gift' && tag.status === 'active' && tag.item_id && (
+                      <button
+                        type="button"
+                        onClick={() => void handleLinkTag(tag)}
+                        disabled={linkingId !== null}
+                        className="tag-action-btn"
+                      >
+                        {linkingId === tag.tag_id ? 'Adding…' : '+ Add tag'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void handleCopy(tag)}

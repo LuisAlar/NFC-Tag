@@ -151,10 +151,10 @@ export class Repo {
   }
 
   /** Returns false if the id is already taken. */
-  async createTag(id: string, tenantId: string, kind: ItemKind = 'artwork'): Promise<boolean> {
+  async createTag(id: string, tenantId: string, kind: ItemKind = 'artwork', itemId: string | null = null): Promise<boolean> {
     const { rowCount } = await this.sql.query(
-      `INSERT INTO tags (id, tenant_id, kind, status) VALUES ($1, $2, $3, 'unclaimed') ON CONFLICT (id) DO NOTHING`,
-      [id, tenantId, kind],
+      `INSERT INTO tags (id, tenant_id, kind, status, item_id) VALUES ($1, $2, $3, 'unclaimed', $4) ON CONFLICT (id) DO NOTHING`,
+      [id, tenantId, kind, itemId],
     );
     return rowCount === 1;
   }
@@ -285,6 +285,16 @@ export class Repo {
       if (err === LOST) return false;
       throw err;
     }
+  }
+
+  /** Claims an unclaimed gift tag that is already linked to an existing gift item. */
+  async claimLinkedGiftTag({ tagId, ownerTokenHash }: { tagId: string; ownerTokenHash: string }): Promise<boolean> {
+    const { rowCount } = await this.sql.query(
+      `UPDATE tags SET status = 'active', owner_token_hash = $1, claimed_at = NOW()
+        WHERE id = $2 AND status = 'unclaimed' AND kind = 'gift' AND item_id IS NOT NULL`,
+      [ownerTokenHash, tagId],
+    );
+    return rowCount === 1;
   }
 
   /** Returns the new updated_at. */

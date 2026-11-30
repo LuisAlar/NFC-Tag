@@ -67,15 +67,16 @@ export async function listAdminTags(token: string): Promise<AdminTag[]> {
 
 export async function createAdminTag(
   token: string,
-  opts: { kind: TagKind; customId?: string },
-): Promise<{ tag_id: string; kind: TagKind; status: 'unclaimed'; tap_url: string }> {
-  const payload: { kind: TagKind; count?: number; ids?: string[] } = { kind: opts.kind };
+  opts: { kind: TagKind; customId?: string; itemId?: string },
+): Promise<{ tag_id: string; kind: TagKind; status: 'unclaimed'; item_id: string | null; title: string | null; tap_url: string }> {
+  const payload: { kind: TagKind; count?: number; ids?: string[]; item_id?: string } = { kind: opts.kind };
   const trimmed = opts.customId?.trim();
   if (trimmed) payload.ids = [trimmed];
   else payload.count = 1;
+  if (opts.itemId) payload.item_id = opts.itemId;
 
   const data = await adminFetch<{
-    tags: Array<{ tag_id: string; kind: TagKind; status: 'unclaimed'; tap_url: string }>;
+    tags: Array<{ tag_id: string; kind: TagKind; status: 'unclaimed'; item_id: string | null; title: string | null; tap_url: string }>;
   }>('/api/admin/tags', token, {
     method: 'POST',
     body: JSON.stringify(payload),

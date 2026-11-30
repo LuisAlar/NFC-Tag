@@ -21,7 +21,14 @@ export async function tagRoutes(app: FastifyInstance, { repo }: AppDeps) {
     const { tag, item, entry } = view;
 
     if (tag.status === 'unclaimed') {
-      return { tag_id: tag.id, tenant_id: tag.tenant_id, kind: tag.kind, status: 'unclaimed', action: 'onboard' };
+      return {
+        tag_id: tag.id,
+        tenant_id: tag.tenant_id,
+        kind: tag.kind,
+        status: 'unclaimed',
+        action: 'onboard',
+        ...(item ? { linked_title: item.title } : {}),
+      };
     }
 
     if (!item) throw new ApiError(410, 'TAG_UNAVAILABLE', `Tag is ${tag.status} and not linked to an item`);

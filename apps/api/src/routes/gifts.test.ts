@@ -316,4 +316,46 @@ describe('gift content', () => {
     assert.equal(byId.get('gift_minted')?.title, null);
     assert.equal(byId.get('gift_a')?.title, 'Luis & Ana');
   });
+
+  test('a second tag linked to an existing gift shares photos and has its own owner secret', async () => {
+    const original = (await app.inject('/api/tags/gift_b')).json();
+    const itemId = original.item.id as string;
+    const beforeCount = original.gift.photos.length as number;
+
+    const minted = await app.inject({
+      method: 'POST',
+      url: '/api/admin/tags',
+      payload: { ids: ['gift_b_2'], item_id: itemId },
+      headers: { 'x-admin-token': 'test-admin' },
+    });
+    assert.equal(minted.statusCode, 201);
+    assert.equal(minted.json().tags[0].item_id, itemId);
+
+    const unclaimed = (await app.inject('/api/tags/gift_b_2')).json();
+    assert.equal(unclaimed.status, 'unclaimed');
+    assert.equal(unclaimed.kind, 'gift');
+    assert.equal(unclaimed.linked_title, original.gift.title);
+
+    const claimed = await app.inject({ method: 'POST', url: '/api/gifts', payload: { tag_id: 'gift_b_2' } });
+    assert.equal(claimed.statusCode, 201);
+    const secondSecret = claimed.json().raw_owner_secret as string;
+    assert.notEqual(secondSecret, secret);
+    assert.equal(claimed.json().gift.photos.length, beforeCount);
+
+    // Second tag owner can add a photo, and both tags immediately see it.
+    const added = await addPhoto('gift_b_2', secondSecret, { caption: 'From second tag' });
+    assert.equal(added.statusCode, 201);
+    const viaFirst = (await app.inject({ url: '/api/tags/gift_b', headers: auth(secret) })).json();
+    const viaSecond = (await app.inject({ url: '/api/tags/gift_b_2', headers: auth(secondSecret) })).json();
+    assert.equal(viaFirst.can_edit, true);
+    assert.equal(viaSecond.can_edit, true);
+    assert.equal(viaFirst.gift.photos.length, beforeCount + 1);
+    assert.equal(viaSecond.gift.photos.length, beforeCount + 1);
+
+    // Guests on the second tag can read, but cannot edit.
+    const guestView = (await app.inject('/api/tags/gift_b_2')).json();
+    assert.equal(guestView.can_edit, false);
+    assert.equal(guestView.gift.photos.length, beforeCount + 1);
+    assert.equal((await addPhoto('gift_b_2', null, { caption: 'Nope' })).statusCode, 401);
+  });
 });

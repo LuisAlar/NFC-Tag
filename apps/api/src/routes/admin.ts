@@ -10,7 +10,7 @@
  */
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { ApiError, conflict } from '../errors.js';
+import { ApiError, conflict, notFound } from '../errors.js';
 import { newTagId } from '../services/auth.js';
 import type { AppDeps } from '../createApp.js';
 import { ITEM_KINDS, type ItemKind } from '../models/types.js';
@@ -22,6 +22,8 @@ interface CreateBody {
   ids?: string[];
   /** What the new tags are for. Defaults to 'artwork'. */
   kind?: ItemKind;
+  /** Optional existing gift item ID so the new tag shares the same gift and photos. */
+  item_id?: string;
 }
 
 const createSchema = {
@@ -32,6 +34,7 @@ const createSchema = {
       count: { type: 'integer', minimum: 1, maximum: 50 },
       tenant_id: { type: 'string', minLength: 1, maxLength: 36 },
       kind: { enum: [...ITEM_KINDS] },
+      item_id: { type: 'string', minLength: 1, maxLength: 36 },
       ids: { type: 'array', maxItems: 50, items: { type: 'string', pattern: '^[A-Za-z0-9_-]{3,32}$' } },
     },
   },
@@ -48,25 +51,50 @@ export async function adminRoutes(app: FastifyInstance, { repo, config }: AppDep
 
   app.post<{ Body: CreateBody | undefined }>('/api/admin/tags', { schema: createSchema, preHandler: guard }, async (req, reply) => {
     const body = req.body ?? {};
-    const tenantId = body.tenant_id ?? config.defaultTenantId;
+    let tenantId = body.tenant_id ?? config.defaultTenantId;
+    let kind: ItemKind = body.kind ?? 'artwork';
+    let linkedItemId: string | null = null;
+    let linkedTitle: string | null = null;
+
+    if (body.item_id) {
+      if (body.kind && body.kind !== 'gift') throw conflict('WRONG_KIND', 'Only gift items can be linked to extra tags');
+      const item = await repo.getItem(body.item_id);
+      if (!item) throw notFound('ITEM_NOT_FOUND', 'Gift item not found');
+      if (item.kind !== 'gift') throw conflict('WRONG_KIND', 'Only gift items can be linked to extra tags');
+      tenantId = item.tenant_id;
+      kind = 'gift';
+      linkedItemId = item.id;
+      linkedTitle = item.title;
+    }
+
     await repo.ensureTenant({ id: tenantId, name: tenantId, slug: tenantId });
 
     const created: string[] = [];
     if (body.ids?.length) {
       for (const id of body.ids) {
-        if (!(await repo.createTag(id, tenantId, body.kind))) throw conflict('TAG_EXISTS', `Tag ${id} already exists`);
+        if (!(await repo.createTag(id, tenantId, kind, linkedItemId))) throw conflict('TAG_EXISTS', `Tag ${id} already exists`);
         created.push(id);
       }
     } else {
       for (let i = 0; i < (body.count ?? 1); i++) {
         let id = newTagId();
-        while (!(await repo.createTag(id, tenantId, body.kind))) id = newTagId();
+        while (!(await repo.createTag(id, tenantId, kind, linkedItemId))) id = newTagId();
         created.push(id);
       }
     }
 
     reply.code(201);
-    return { tenant_id: tenantId, tags: created.map((id) => ({ tag_id: id, kind: body.kind ?? 'artwork', status: 'unclaimed', tap_url: tapUrl(id) })) };
+    return {
+      tenant_id: tenantId,
+      tags: created.map((id) => ({
+        tag_id: id,
+        kind,
+        status: 'unclaimed',
+        item_id: linkedItemId,
+        title: linkedTitle,
+        tap_url: tapUrl(id),
+      })),
+    };
   });
 
   app.post<{ Params: { tag_id: string } }>('/api/admin/tags/:tag_id/invites', { preHandler: guard }, async (req, reply) => {

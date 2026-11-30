@@ -123,7 +123,9 @@ export function TagDispatcher() {
 
   // The gift is its own full-screen page, without the app shell.
   if (isGift(resolution)) {
-    if (resolution.status === 'unclaimed') return <GiftSetup tagId={tag_id} onDone={reloadTag} />;
+    if (resolution.status === 'unclaimed') {
+      return <GiftSetup tagId={tag_id} linkedTitle={resolution.linked_title} onDone={reloadTag} />;
+    }
     return (
       // key: remount when the role changes so edit state never leaks into a guest view.
       <GiftBoxView

@@ -27,7 +27,7 @@ export interface GiftBox {
 }
 
 export type GiftTagResolution =
-  | { status: 'unclaimed'; kind: 'gift'; tag_id: string; tenant_id: string; action: 'onboard' }
+  | { status: 'unclaimed'; kind: 'gift'; tag_id: string; tenant_id: string; action: 'onboard'; linked_title?: string }
   | { status: 'claimed'; kind: 'gift'; tag_id: string; tenant_id: string; role: 'owner' | 'guest'; can_edit: boolean; gift: GiftBox };
 
 export class ApiRequestError extends Error {
@@ -73,9 +73,10 @@ export async function resolveGiftTag(tagId: string, secret: string | null): Prom
   return null;
 }
 
-/** First tap on a new gift tag. Returns this device's secret; the server never shows it again. */
-export function setUpGift(tagId: string, title: string) {
-  return api<{ raw_owner_secret: string; gift: GiftBox }>('/api/gifts', { method: 'POST', body: JSON.stringify({ tag_id: tagId, title }) });
+/** First tap on a new gift tag (or a linked gift tag). Returns this device's secret; the server never shows it again. */
+export function setUpGift(tagId: string, title?: string) {
+  const payload = title !== undefined ? { tag_id: tagId, title } : { tag_id: tagId };
+  return api<{ raw_owner_secret: string; gift: GiftBox }>('/api/gifts', { method: 'POST', body: JSON.stringify(payload) });
 }
 
 export function updateGiftTitle(tagId: string, secret: string | null, title: string) {
