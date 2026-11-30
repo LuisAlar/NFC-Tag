@@ -105,6 +105,13 @@ export async function adminRoutes(app: FastifyInstance, { repo, config }: AppDep
     return createInvite(repo, config, tag.id, 'recovery');
   });
 
+  app.delete<{ Params: { tag_id: string } }>('/api/admin/tags/:tag_id', { preHandler: guard }, async (req, reply) => {
+    if (!(await repo.deleteTag(req.params.tag_id))) {
+      throw notFound('TAG_NOT_FOUND', 'Tag not found');
+    }
+    reply.code(204);
+  });
+
   app.get<{ Querystring: { tenant_id?: string } }>('/api/admin/tags', { preHandler: guard }, async (req) => {
     const tenantId = req.query.tenant_id ?? config.defaultTenantId;
     return {

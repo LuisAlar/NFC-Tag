@@ -4,6 +4,7 @@ import {
   AdminApiError,
   clearAdminToken,
   createAdminTag,
+  deleteAdminTag,
   getSavedAdminToken,
   listAdminTags,
   saveAdminToken,
@@ -19,6 +20,8 @@ export function TagsHome() {
   const [loading, setLoading] = useState(Boolean(token));
   const [creating, setCreating] = useState(false);
   const [linkingId, setLinkingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [kind, setKind] = useState<TagKind>('gift');
   const [customId, setCustomId] = useState('');
   const [newestId, setNewestId] = useState<string | null>(null);
@@ -115,6 +118,31 @@ export function TagsHome() {
       }
     } finally {
       setLinkingId(null);
+    }
+  };
+
+  const handleDelete = async (tag: AdminTag) => {
+    if (!token || deletingId) return;
+    if (confirmDeleteId !== tag.tag_id) {
+      setConfirmDeleteId(tag.tag_id);
+      return;
+    }
+    setDeletingId(tag.tag_id);
+    setConfirmDeleteId(null);
+    setError(null);
+    try {
+      await deleteAdminTag(token, tag.tag_id);
+      setTags((prev) => prev.filter((t) => t.tag_id !== tag.tag_id));
+      setNewestId((prev) => (prev === tag.tag_id ? null : prev));
+    } catch (err) {
+      if (err instanceof AdminApiError && err.status === 403) {
+        handleLock();
+        setError('Password expired or invalid.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Could not delete tag.');
+      }
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -245,6 +273,15 @@ export function TagsHome() {
                     <Link to={`/t/${encodeURIComponent(tag.tag_id)}`} className="tag-action-link">
                       Open
                     </Link>
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(tag)}
+                      onBlur={() => setConfirmDeleteId((prev) => (prev === tag.tag_id ? null : prev))}
+                      disabled={deletingId !== null}
+                      className={`tag-action-btn tag-delete-btn${confirmDeleteId === tag.tag_id ? ' is-confirming' : ''}`}
+                    >
+                      {deletingId === tag.tag_id ? 'Deleting…' : confirmDeleteId === tag.tag_id ? 'Confirm?' : 'Delete'}
+                    </button>
                   </div>
                 </li>
               ))}

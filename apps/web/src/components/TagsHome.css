@@ -270,6 +270,22 @@
   color: var(--portfolio-bg);
 }
 
+.tag-delete-btn {
+  color: var(--accent-danger);
+  border-color: rgba(166, 61, 61, 0.28);
+}
+
+.tag-delete-btn:hover {
+  background-color: rgba(166, 61, 61, 0.08);
+  border-color: rgba(166, 61, 61, 0.48);
+}
+
+.tag-delete-btn.is-confirming {
+  background-color: var(--accent-danger);
+  border-color: var(--accent-danger);
+  color: var(--portfolio-bg);
+}
+
 .tags-empty {
   margin: 0;
   padding: 24px 12px;

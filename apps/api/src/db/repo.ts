@@ -177,6 +177,12 @@ export class Repo {
     }
   }
 
+  /** Deletes a tag row. Shared items and photos stay intact if other tags point to them. */
+  async deleteTag(id: string): Promise<boolean> {
+    const { rowCount } = await this.sql.query('DELETE FROM tags WHERE id = $1', [id]);
+    return rowCount === 1;
+  }
+
   /** Changes what an unclaimed tag is for. Claimed tags are left alone. */
   async setUnclaimedTagKind(id: string, kind: ItemKind): Promise<void> {
     await this.sql.query(`UPDATE tags SET kind = $2 WHERE id = $1 AND status = 'unclaimed'`, [id, kind]);

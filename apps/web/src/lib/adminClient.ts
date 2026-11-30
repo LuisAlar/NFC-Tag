@@ -57,12 +57,16 @@ async function adminFetch<T>(path: string, token: string, init: RequestInit = {}
     const body = (await res.json().catch(() => null)) as { message?: string; code?: string } | null;
     throw new AdminApiError(res.status, body?.code ?? 'ERROR', body?.message ?? `Request failed (${res.status})`);
   }
-  return (await res.json()) as T;
+  return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
 export async function listAdminTags(token: string): Promise<AdminTag[]> {
   const data = await adminFetch<{ tags: AdminTag[] }>('/api/admin/tags', token);
   return data.tags;
+}
+
+export async function deleteAdminTag(token: string, tagId: string): Promise<void> {
+  await adminFetch<void>(`/api/admin/tags/${encodeURIComponent(tagId)}`, token, { method: 'DELETE' });
 }
 
 export async function createAdminTag(

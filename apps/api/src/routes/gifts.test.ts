@@ -373,4 +373,21 @@ describe('gift content', () => {
     assert.equal(guestView.gift.photos.length, beforeCount + 1);
     assert.equal((await addPhoto('gift_b_2', null, { caption: 'Nope' })).statusCode, 401);
   });
+
+  test('admin can delete unclaimed and claimed tags without breaking sibling tags', async () => {
+    const admin = { 'x-admin-token': 'test-admin' };
+    assert.equal((await app.inject({ method: 'DELETE', url: '/api/admin/tags/gift_minted' })).statusCode, 403);
+
+    // Delete an unclaimed tag.
+    assert.equal((await app.inject({ method: 'DELETE', url: '/api/admin/tags/gift_minted', headers: admin })).statusCode, 204);
+    assert.equal((await app.inject('/api/tags/gift_minted')).statusCode, 404);
+    assert.equal((await app.inject({ method: 'DELETE', url: '/api/admin/tags/gift_minted', headers: admin })).statusCode, 404);
+
+    // Delete a claimed linked tag; its sibling tag and shared gift remain intact.
+    assert.equal((await app.inject({ method: 'DELETE', url: '/api/admin/tags/gift_b_2', headers: admin })).statusCode, 204);
+    assert.equal((await app.inject('/api/tags/gift_b_2')).statusCode, 404);
+    const sibling = await app.inject({ url: '/api/tags/gift_b', headers: auth(secret) });
+    assert.equal(sibling.statusCode, 200);
+    assert.equal(sibling.json().can_edit, true);
+  });
 });
