@@ -152,11 +152,29 @@ export class Repo {
 
   /** Returns false if the id is already taken. */
   async createTag(id: string, tenantId: string, kind: ItemKind = 'artwork', itemId: string | null = null): Promise<boolean> {
-    const { rowCount } = await this.sql.query(
-      `INSERT INTO tags (id, tenant_id, kind, status, item_id) VALUES ($1, $2, $3, 'unclaimed', $4) ON CONFLICT (id) DO NOTHING`,
-      [id, tenantId, kind, itemId],
-    );
-    return rowCount === 1;
+    const insert = () =>
+      this.sql.query(
+        `INSERT INTO tags (id, tenant_id, kind, status, item_id) VALUES ($1, $2, $3, 'unclaimed', $4) ON CONFLICT (id) DO NOTHING`,
+        [id, tenantId, kind, itemId],
+      );
+    try {
+      const { rowCount } = await insert();
+      return rowCount === 1;
+    } catch (err) {
+      // Self-heal databases where migration 004 hasn't been applied yet (tags.item_id still UNIQUE).
+      if (itemId && (err as { code?: string })?.code === '23505') {
+        await this.sql.exec(
+          `ALTER TABLE tags DROP CONSTRAINT IF EXISTS tags_item_id_key;
+           CREATE INDEX IF NOT EXISTS idx_tags_item_id ON tags(item_id);`,
+        );
+        await this.sql
+          .query(`INSERT INTO schema_migrations (name) VALUES ('004_shared_gift_tags.sql') ON CONFLICT (name) DO NOTHING`)
+          .catch(() => {});
+        const { rowCount } = await insert();
+        return rowCount === 1;
+      }
+      throw err;
+    }
   }
 
   /** Changes what an unclaimed tag is for. Claimed tags are left alone. */

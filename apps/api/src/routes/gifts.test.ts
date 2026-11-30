@@ -317,6 +317,21 @@ describe('gift content', () => {
     assert.equal(byId.get('gift_a')?.title, 'Luis & Ana');
   });
 
+  test('linking a tag self-heals if the old unique item_id constraint is still present', async () => {
+    const original = (await app.inject('/api/tags/gift_a')).json();
+    const itemId = original.item.id as string;
+    await repo.sql.exec('ALTER TABLE tags ADD CONSTRAINT tags_item_id_key UNIQUE (item_id)');
+
+    const minted = await app.inject({
+      method: 'POST',
+      url: '/api/admin/tags',
+      payload: { ids: ['gift_a_2'], item_id: itemId },
+      headers: { 'x-admin-token': 'test-admin' },
+    });
+    assert.equal(minted.statusCode, 201);
+    assert.equal(minted.json().tags[0].item_id, itemId);
+  });
+
   test('a second tag linked to an existing gift shares photos and has its own owner secret', async () => {
     const original = (await app.inject('/api/tags/gift_b')).json();
     const itemId = original.item.id as string;
